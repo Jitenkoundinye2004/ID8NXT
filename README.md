@@ -1,88 +1,113 @@
 # Service Pulse
 
-A morning operations dashboard for eight services. Start with the biggest change in reliability, open the affected service, then check whether traffic, errors, latency and spend moved together. The snapshot covers October 1–30, 2026.
+Service Pulse helps an operations lead decide which of eight services to investigate first. It combines traffic, reliability, latency and spending in one dashboard for **October 1–30, 2026**.
 
-**Search needs attention.** Its weighted error rate rose from 0.84% to 2.70% while traffic fell slightly. Daily p95 reached 1,389 ms on October 30.
+**Start with Search.** In the final week, errors more than tripled while request volume fell by 2.6%. The weighted error rate rose from **0.84% to 2.70%**, and daily p95 latency reached **1,389 ms** on October 30.
 
-## Run locally
+[Quick start](#quick-start) · [Investigation](#investigating-search) · [Data quality](#data-quality) · [API](#api) · [Testing](#testing)
 
-Use Node.js 22.12+ (tested on Node 24) and npm. From the repository root, run
+## Quick start
+
+Use Node.js 22.12 or later, npm and Git. The application was tested with Node.js 24.
 
 ```sh
+git clone https://github.com/Jitenkoundinye2004/ID8NXT.git
+cd ID8NXT
 npm run start:local
 ```
 
-Open [localhost:3000](http://localhost:3000). The launcher runs `npm ci` when Next.js is absent, then starts the development server. The first install needs registry access. Data and fonts are local. Alternatively, run `npm install` followed by `npm run dev`.
+Open [http://localhost:3000](http://localhost:3000). The [launcher](scripts/start-local.mjs) runs `npm ci` if Next.js is missing, then starts the development server. The first install needs access to npm. The dataset and fonts are local. No API keys or database setup are required.
 
-## A one-minute walkthrough
+If you prefer separate steps, run `npm install` and `npm run dev`.
 
-1. Choose **Investigate service**. The [Search view](http://localhost:3000/?service=search) compares two weeks of errors, traffic and latency. Switch to **P95 latency** to see when the slowdown began.
-2. Choose **Last 7 days**. The cards compare against the prior week, while the alert requires both weeks inside the selection. **Compare 14 days** expands the range without changing the end date.
-3. Reset filters and switch to **Requests**. The October 19 dip includes a missing web-gateway report. Amber markers identify incomplete days for the active metric. Open **Data quality** to see the full audit.
+![Operations overview showing the Search alert, daily error rate and service rankings](docs/dashboard.png)
 
-![Service Pulse overview with the Search warning, error rate trend and service breakdown](docs/dashboard.png)
+## Investigating Search
 
-<details>
-<summary>Search investigation on desktop and mobile</summary>
+1. Choose **Investigate service** to open the [Search view](http://localhost:3000/?service=search). Compare the two weeks below, then select **P95 latency** to see when latency began rising.
+2. Select **Last 7 days**. The cards compare Search with the preceding week. The reliability alert needs both weeks inside the selection, so choose **Compare 14 days** to restore it.
+3. Reset the filters and select **Requests**. The October 19 total covers only seven services. Open **Data quality** to see why the apparent traffic dip deserves caution.
 
-![Two weeks of Search traffic, errors and daily p95](docs/search.png)
-
-<img src="docs/mobile.png" width="320" alt="Search investigation on a narrow screen">
-</details>
-
-## How it works
-
-Next.js App Router keeps the React dashboard and HTTP API in one strict TypeScript project. The route imports the [original JSON](data/service-usage.json) from the [assignment dataset](https://hiring.id8devhub.com/datasets/service-usage.json). Zod checks dates, identifiers and counters. Pure functions in `lib/` clean the snapshot once per server module instance, then filter, aggregate and compare on each request.
-
-The client reads filters from the URL, cancels stale requests and renders the API response with Tailwind CSS, Lucide and Recharts. Only display choices such as chart metric and table sort live in the components. No database or background job is needed for 241 rows.
-
-## Data quality
-
-**239 of 241 rows accepted** across 240 expected service-days. The full range contains **44,229,319 requests**, **167,518 errors** (0.378748766%, displayed as 0.38%) and **$16,713.25** in verified spend.
-
-| Issue | Example | Decision | Impact |
-| --- | --- | --- | --- |
-| Duplicate | payments-api, Oct 12 | Keep one identical row | Avoid counting traffic, errors and cost twice |
-| Naming conflict | payments-api and Payments-API, Oct 19 | Keep the consistently spelled canonical row and quarantine the other | Exclude the conflicting row from every metric |
-| Missing latency | media-resize, Oct 5 and auth-api, Oct 15 | Leave p95 null | Keep requests, errors and cost |
-| Negative cost | search, Oct 9, −$130.28 | Exclude the unverified value without assuming a refund | Spend is partial. All other measurements count |
-| Missing observation | web-gateway, Oct 19 | Leave the service-day absent | Totals cover reported observations. No zero traffic is inferred |
-
-The October 19 choice is an assumption. After trimming and lowercasing, both rows share one service and date. The mixed-case row resembles web-gateway traffic, but there is no source identifier proving that attribution. If there is no unique canonical winner, the entire conflict is quarantined.
-
-Invalid dates, unknown services, empty regions, negative or non-integer counts and errors above requests reject a row. Missing, negative or non-finite latency and cost affect only that measurement. Coverage uses the expected inventory and calendar dates between the first and last accepted observations.
-
-## Metrics and prioritization
-
-- **Requests** sum observed counters. **Error rate** is `100 × total errors / total requests`. A zero denominator produces an unavailable rate. **Cost** sums integer cents. No valid readings yields a missing value.
-- **KPI changes** compare the preceding equally long calendar range, requiring full service-day coverage on both sides. Cost also requires valid spending throughout. Traffic and cost use relative percentages with a nonzero baseline. Error rate uses percentage points. Traffic changes are neutral.
-- **Latency** shows the daily recorded p95 for one service or the highest reported service p95 per day across services. A pooled percentile requires the underlying distribution. The table marks a missing final-day reading explicitly.
-- **Reliability** compares the last seven calendar days in the selection with the preceding seven. Each week needs at least six observations and 10,000 requests per service. An increase of at least 0.10 percentage points is *Worsening*, a decrease of that size is *Improving*, and smaller moves are *Stable*. Short or sparse windows show *Insufficient data*. Median daily p95 is compared separately with at least five readings in each week.
-
-The dashboard ranks qualifying services by unrounded error-rate change. Equal-length weeks balance weekdays and weekends. The volume and coverage floors reduce noisy alerts. These thresholds guide investigation and do not establish a service-level objective.
-
-| Search | Requests | Errors | Weighted rate | Median daily p95 |
+| Search | Requests | Errors | Weighted error rate | Median daily p95 |
 | --- | ---: | ---: | ---: | ---: |
 | Oct 17–23 | 1,605,568 | 13,495 | 0.84% | 264 ms |
 | Oct 24–30 | 1,564,182 | 42,156 | 2.70% | 1,102 ms |
 
-The increase is **1.85 percentage points** using unrounded rates. The data supports investigation but cannot establish a cause.
+The increase is **1.85 percentage points**. The calculation subtracts the two rates before rounding. The evidence supports prioritizing Search, but these daily summaries cannot identify the cause.
+
+<details>
+<summary>View the Search investigation on desktop and mobile</summary>
+
+![Search dashboard comparing two weeks of traffic, errors and latency](docs/search.png)
+
+<img src="docs/mobile.png" width="320" alt="Search investigation on a mobile screen">
+
+</details>
+
+## How the numbers work
+
+| Dashboard metric | Full snapshot | Calculation |
+| --- | ---: | --- |
+| Total requests | 44,229,319 | Sum of requests across accepted observations |
+| Error rate | 0.38% | 100 × 167,518 errors ÷ 44,229,319 requests |
+| Total cost | $16,713.25 | Sum of valid costs in integer cents, converted to USD for display |
+
+**Card comparisons** use the immediately preceding period of equal length. Both periods need complete service-day coverage. Cost changes also require valid spending throughout. Traffic and cost use relative percentages, while error rate uses percentage points. A zero denominator or unavailable baseline suppresses the corresponding change.
+
+**Reliability trends** compare the final seven calendar days in the selection with the preceding seven. Each service needs at least six reporting days and 10,000 requests per week. The dashboard ranks services by the change in weighted error rate. A rise of at least 0.10 percentage points is *Worsening*, a fall of that size is *Improving*, and smaller changes are *Stable*. Short or sparse periods show *Insufficient data*. These rules guide investigation and do not establish an SLA breach.
+
+**Latency** shows the recorded daily p95 for one service or the highest reported service p95 each day across multiple services. Computing a fleet-wide p95 would require the underlying latency distribution. The weekly comparison uses the median of daily p95 readings and requires five valid readings per week.
+
+## Data quality
+
+The [original JSON](data/service-usage.json) contains 241 rows. Removing one duplicate and quarantining one conflict leaves **239 accepted rows**. Eight services over 30 days gives 240 expected observations, so one service-day is missing.
+
+| Issue | Example | Decision | Effect on metrics |
+| --- | --- | --- | --- |
+| Exact duplicate | `payments-api`, Oct 12 | Keep one copy | Count the observation once |
+| Conflicting names | `payments-api` and `Payments-API`, Oct 19 | Retain the canonical spelling and quarantine the other row | Exclude all metrics from the conflicting row |
+| Missing latency | `media-resize`, Oct 5 and `auth-api`, Oct 15 | Keep p95 as null | Preserve requests, errors and cost |
+| Negative cost | `search`, Oct 9, −$130.28 | Exclude the unverified amount without assuming a refund | Preserve traffic, errors and latency |
+| Missing service-day | `web-gateway`, Oct 19 | Leave the observation absent | Traffic is unknown and the daily total is partial |
+
+**October 19 assumption.** Trimming and lowercasing service names reveals a conflict. The consistently spelled `payments-api` row is the only canonical match. The mixed-case row resembles web-gateway traffic, but nothing in the source proves ownership. The cleaner never reassigns it. If no unique canonical match exists, it quarantines the entire conflicting group.
+
+Invalid dates, unknown services, blank regions, negative or non-integer counters, and errors above requests invalidate the whole row. Missing, negative or non-finite latency and cost values affect only the individual measurement.
+
+## Architecture
+
+Next.js App Router keeps the React UI and HTTP API in one strict TypeScript project. With 241 input rows, the server can process the snapshot in memory.
+
+| Stage | Implementation |
+| --- | --- |
+| Load and validate | [Dataset](lib/data.ts) imports the unchanged [public snapshot](https://hiring.id8devhub.com/datasets/service-usage.json) from disk. [Cleaning](lib/clean-data.ts) uses Zod to validate records and builds the audit once per server module instance. |
+| Filter and calculate | The [route handler](app/api/usage/route.ts) validates query parameters. [Usage](lib/usage.ts) filters observations and calls the [aggregation](lib/aggregate.ts) and [reliability](lib/insights.ts) functions. |
+| Render and explore | The [dashboard](components/dashboard.tsx) stores filters in the URL, cancels stale requests and displays results with Tailwind CSS, Recharts and Lucide. Chart selection and table sorting stay in the browser. |
 
 ## API
 
 ```http
 GET /api/usage
-GET /api/usage?service=search&startDate=2026-10-15&endDate=2026-10-30
+GET /api/usage?service=search&startDate=2026-10-17&endDate=2026-10-30
 GET /api/usage?q=api
 ```
 
-All parameters are optional. `service` matches one normalized identifier. `q` is a case-insensitive substring of the service name and combines with the other filters. `startDate` and `endDate` are inclusive ISO calendar dates (`YYYY-MM-DD`), defaulting to the snapshot boundaries. Presets end at the latest dataset date. Dates use UTC throughout.
+[Try the two-week Search request locally](http://localhost:3000/api/usage?service=search&startDate=2026-10-17&endDate=2026-10-30)
 
-The [response type](lib/usage.ts) includes `metadata`, `services`, `filters`, `summary`, `comparison`, `incompleteBaseline`, `daily`, `breakdown`, `insights` and global `datasetQuality`. Daily entries identify missing services, excluded measurements and the services reporting the highest p95. The global audit stays constant across filters.
+| Optional parameter | Behavior |
+| --- | --- |
+| `service` | Exact service identifier after trimming and lowercasing |
+| `q` | Case-insensitive substring of the service name, combined with other filters |
+| `startDate` | Inclusive UTC calendar date in `YYYY-MM-DD` format, defaults to the first snapshot day |
+| `endDate` | Inclusive UTC calendar date in `YYYY-MM-DD` format, defaults to the latest snapshot day |
 
-A valid empty selection returns HTTP 200 with empty arrays and null metrics. Invalid dates, inverted ranges, repeated parameters and unknown services return HTTP 400 with an `error` message.
+The [response](lib/usage.ts) includes `metadata`, `services`, `filters`, `summary`, `comparison`, `incompleteBaseline`, `daily`, `breakdown` and `insights`. The `datasetQuality` audit always covers the full snapshot.
 
-## Verification
+Valid queries with no matches return HTTP 200 with empty result arrays and null metrics. Invalid dates, inverted ranges, repeated filter parameters and unknown services return HTTP 400 with an `error` message.
+
+## Testing
+
+Run these commands after installing dependencies.
 
 ```sh
 npm run test
@@ -90,23 +115,23 @@ npm run lint
 npm run build
 ```
 
-Vitest covers synthetic cleaning, aggregation and insufficient-history cases, plus route validation and a full snapshot regression. Run `npm start` after building to serve the production version.
+The [Vitest suite](tests) exercises cleaning, weighted aggregation, threshold boundaries, ranking, query validation and regression checks against the original dataset. To serve the production build locally, run `npm start`.
 
-To run the [browser checks](e2e/dashboard.spec.ts) after building, use
+For the [Playwright browser tests](e2e/dashboard.spec.ts), build first, then run
 
 ```sh
 npx playwright install chromium
 npm run test:e2e
 ```
 
-Playwright starts a separate production server on port 3128 and checks the investigation flow, browser history, incomplete days, keyboard controls, mobile filtering and retry. To use an existing Chrome installation instead of downloading Chromium, set `PLAYWRIGHT_CHANNEL=chrome` in your environment.
+Playwright starts a separate production server on port 3128. It checks investigation, history navigation, chart switching, sorting, keyboard controls, mobile filtering and recovery from an API failure. To use an installed copy of Chrome, set `PLAYWRIGHT_CHANNEL=chrome` in your environment and skip the Chromium download.
 
-## Trade-offs and one improvement
+## Trade-offs and next improvement
 
-This is a fixed snapshot with one observation per service per day. The small in-memory scans favor readability. Multiple regions per service-day would require a different identity key. Without more history, a shared alert threshold can miss a significant change in a normally very reliable service.
+The snapshot assumes one observation per service per day. A multi-region feed would need a region-aware identity key and explicit aggregation rules.
 
-I would calibrate service-specific thresholds against several months of weekday-matched history, traffic levels, known incidents and reliability targets. Reviewing which alerts preceded actual incidents would help tune sensitivity.
+With more history, I would calibrate alert thresholds per service. Several months of weekday-matched traffic, incident records and reliability targets would help distinguish normal variability from changes worth investigating.
 
 ## Use of Codex
 
-Codex implemented the application, wrote tests and documentation, and ran the checks. A separate script inspected the raw JSON and recomputed totals and weekly Search figures independently of the application code. Local HTTP requests and headless Chrome checks covered filtering, sorting, chart switching, history navigation, responsive layouts and recovery from an intentionally failed API request.
+Codex implemented the application, wrote documentation and tests, and ran the checks. A separate script inspected the original JSON and recomputed the totals and weekly Search figures independently of the application logic. Local HTTP requests and headless Chrome tests verified the API and dashboard.
