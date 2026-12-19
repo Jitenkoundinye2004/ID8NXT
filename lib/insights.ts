@@ -35,5 +35,5 @@ export function reliability(rows: Reading[], start: string, end: string) {
       : latest.medianDailyP95 - previous.medianDailyP95;
   const trend =
     change >= 0.1 ? "Worsening" : change <= -0.1 ? "Improving" : "Stable";
-  return { previous, latest, change, latencyChange, trend };
+  return { previous, latest, change, latencyChange, trend } as const;
 }

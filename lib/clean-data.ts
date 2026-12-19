@@ -1,6 +1,19 @@
 import { z } from "zod";
 import { calendar } from "./dates";
 
+const explanations = {
+  duplicates: "Identical records count once.",
+  conflicts:
+    "Only a uniquely canonical spelling breaks a tie. Conflicting rows are excluded from all totals and never reassigned.",
+  rejected: "Invalid identifiers, dates or counts exclude a whole record.",
+  missingLatency:
+    "Only latency was excluded. Other valid measurements still count.",
+  excludedCosts:
+    "Only spending was excluded. A negative amount does not establish a refund.",
+  missingDays:
+    "Totals include reported observations only. Missing traffic is unknown.",
+};
+
 const core = z
   .object({
     date: z.iso.date(),
@@ -115,7 +128,12 @@ export function cleanData(raw: unknown[], services: string[]) {
       if (!observed.has(key)) issues.missingDays.push(key);
     }
   }
-  const quality = { raw: raw.length, accepted: rows.length, issues };
+  const quality = {
+    raw: raw.length,
+    accepted: rows.length,
+    issues,
+    explanations,
+  };
   return { rows, services, startDate, endDate, quality };
 }
 

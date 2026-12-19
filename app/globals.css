@@ -1,0 +1,148 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-geist-sans), Arial, sans-serif;
+  --color-ink: #171c2c;
+  --color-muted: #606b80;
+  --color-line: #e1e5ec;
+  --color-brand: #5045e5;
+}
+@layer base {
+  body {
+    @apply bg-[#f7f8fb] font-sans text-sm text-ink antialiased tabular-nums;
+  }
+  h1 {
+    @apply text-[27px] font-semibold leading-tight tracking-[-.038em];
+  }
+  h2 {
+    @apply text-[17px] font-semibold leading-6 tracking-[-.025em];
+  }
+  strong {
+    font-weight: 600;
+  }
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+  button,
+  summary {
+    transition:
+      color 0.15s,
+      background-color 0.15s,
+      border-color 0.15s;
+  }
+  :focus-visible,
+  label:focus-within {
+    outline: 3px solid #8179ff;
+    outline-offset: 3px;
+  }
+  td,
+  th {
+    @apply border-t border-line px-5 py-3;
+  }
+  th {
+    @apply bg-slate-50 text-[13px] font-medium text-muted;
+  }
+  :is(td, th):is(:nth-child(1), :nth-child(2), :last-child) {
+    text-align: left;
+  }
+  :is(td, th):last-child {
+    padding-left: 3%;
+  }
+}
+@layer components {
+  .shell {
+    width: min(1184px, 92%);
+    margin-inline: auto;
+  }
+  .panel {
+    @apply rounded-xl border border-line bg-white;
+    box-shadow:
+      0 2px 4px #17234104,
+      0 1px 2px #17234105;
+  }
+  .control {
+    @apply inline-flex h-[38px] items-center justify-center gap-2 rounded-lg border border-[#dce0e9] bg-white px-3 text-[13px] font-medium whitespace-nowrap text-slate-700 shadow-xs hover:border-slate-300 disabled:cursor-default disabled:text-slate-400;
+  }
+  .control svg {
+    flex-shrink: 0;
+  }
+  .recharts-cartesian-axis-tick text {
+    fill: #616c80;
+    font-size: 12px;
+  }
+  .filters {
+    position: relative;
+  }
+  .spark {
+    width: 34%;
+    right: 20px;
+    top: 39%;
+    height: 56px;
+  }
+  @media (min-width: 768px) and (max-width: 1139px) {
+    .spark {
+      width: 26%;
+      right: 14px;
+    }
+  }
+  @media (min-width: 768px) and (max-width: 914px) {
+    .spark {
+      width: 21%;
+      top: 40%;
+      right: 12px;
+      height: 36px;
+    }
+  }
+  @media (max-width: 767px) {
+    .spark {
+      width: 35%;
+      right: 16px;
+      top: 26%;
+    }
+  }
+  @media (max-width: 639px) {
+    .filters {
+      width: 100%;
+    }
+    .filters > :first-child {
+      flex: 1 0 calc(100% - 50px);
+      order: -2;
+    }
+    .filters > :last-child {
+      order: -1;
+    }
+    .filters > :nth-child(3) {
+      flex: 1;
+    }
+    .filters .control {
+      font-size: 12px;
+      padding-inline: 8px;
+      gap: 5px;
+    }
+    .filters button[aria-label="Date range"] {
+      width: 100%;
+    }
+    .filters button[aria-label="Date range"] svg:last-child {
+      margin-left: auto;
+    }
+    header .shell > :first-child {
+      font-size: 16px;
+    }
+    header .shell > :last-child {
+      font-size: 11px;
+    }
+    h1 {
+      font-size: 24px;
+    }
+  }
+  @media (max-width: 375px) {
+    .spark {
+      width: 29%;
+      right: 12px;
+    }
+    .panel button[aria-pressed] {
+      font-size: 11px;
+      padding-inline: 5px;
+    }
+  }
+}
