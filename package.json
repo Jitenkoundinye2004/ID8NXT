@@ -2,13 +2,16 @@
   "name": "service-pulse",
   "version": "1.0.0",
   "private": true,
-  "engines": { "node": ">=22.12" },
+  "engines": {
+    "node": ">=22.12"
+  },
   "scripts": {
     "start:local": "node scripts/start-local.mjs",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "test": "vitest run",
+    "test:e2e": "playwright test",
     "lint": "eslint ."
   },
   "dependencies": {
@@ -21,6 +24,7 @@
     "zod": "^4.3.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/postcss": "^4.2.0",
     "@types/node": "^24.0.0",
     "@types/react": "^19.2.0",

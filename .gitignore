@@ -12,3 +12,5 @@ Thumbs.db
 .vercel/
 *.pem
 .local-checks/
+test-results/
+playwright-report/

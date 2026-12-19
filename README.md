@@ -14,7 +14,21 @@ npm run start:local
 
 Open [localhost:3000](http://localhost:3000). The launcher runs `npm ci` when Next.js is absent, then starts the development server. The first install needs registry access. Data and fonts are local. Alternatively, run `npm install` followed by `npm run dev`.
 
-![Service Pulse overview with the Search warning, request trend and service breakdown](docs/dashboard.png)
+## A one-minute walkthrough
+
+1. Choose **Investigate service**. The [Search view](http://localhost:3000/?service=search) compares two weeks of errors, traffic and latency. Switch to **P95 latency** to see when the slowdown began.
+2. Choose **Last 7 days**. The cards compare against the prior week, while the alert requires both weeks inside the selection. **Compare 14 days** expands the range without changing the end date.
+3. Reset filters and switch to **Requests**. The October 19 dip includes a missing web-gateway report. Amber markers identify incomplete days for the active metric. Open **Data quality** to see the full audit.
+
+![Service Pulse overview with the Search warning, error rate trend and service breakdown](docs/dashboard.png)
+
+<details>
+<summary>Search investigation on desktop and mobile</summary>
+
+![Two weeks of Search traffic, errors and daily p95](docs/search.png)
+
+<img src="docs/mobile.png" width="320" alt="Search investigation on a narrow screen">
+</details>
 
 ## How it works
 
@@ -45,7 +59,7 @@ Invalid dates, unknown services, empty regions, negative or non-integer counts a
 - **Latency** shows the daily recorded p95 for one service or the highest reported service p95 per day across services. A pooled percentile requires the underlying distribution. The table marks a missing final-day reading explicitly.
 - **Reliability** compares the last seven calendar days in the selection with the preceding seven. Each week needs at least six observations and 10,000 requests per service. An increase of at least 0.10 percentage points is *Worsening*, a decrease of that size is *Improving*, and smaller moves are *Stable*. Short or sparse windows show *Insufficient data*. Median daily p95 is compared separately with at least five readings in each week.
 
-The dashboard ranks qualifying services by unrounded error-rate change. Equal-length weeks balance weekdays and weekends. The volume and coverage floors reduce noisy alerts. These are triage rules, not service-level objectives.
+The dashboard ranks qualifying services by unrounded error-rate change. Equal-length weeks balance weekdays and weekends. The volume and coverage floors reduce noisy alerts. These thresholds guide investigation and do not establish a service-level objective.
 
 | Search | Requests | Errors | Weighted rate | Median daily p95 |
 | --- | ---: | ---: | ---: | ---: |
@@ -64,7 +78,9 @@ GET /api/usage?q=api
 
 All parameters are optional. `service` matches one normalized identifier. `q` is a case-insensitive substring of the service name and combines with the other filters. `startDate` and `endDate` are inclusive ISO calendar dates (`YYYY-MM-DD`), defaulting to the snapshot boundaries. Presets end at the latest dataset date. Dates use UTC throughout.
 
-The [response type](lib/usage.ts) includes `metadata`, `services`, `filters`, `summary`, `comparison`, `daily`, `breakdown`, `insights` and global `datasetQuality`. The latter lists affected observations and explanations regardless of filters. A valid empty selection returns HTTP 200 with empty arrays and null metrics. Invalid dates, inverted ranges and unknown services return HTTP 400 with an `error` message.
+The [response type](lib/usage.ts) includes `metadata`, `services`, `filters`, `summary`, `comparison`, `incompleteBaseline`, `daily`, `breakdown`, `insights` and global `datasetQuality`. Daily entries identify missing services, excluded measurements and the services reporting the highest p95. The global audit stays constant across filters.
+
+A valid empty selection returns HTTP 200 with empty arrays and null metrics. Invalid dates, inverted ranges, repeated parameters and unknown services return HTTP 400 with an `error` message.
 
 ## Verification
 
@@ -75,6 +91,15 @@ npm run build
 ```
 
 Vitest covers synthetic cleaning, aggregation and insufficient-history cases, plus route validation and a full snapshot regression. Run `npm start` after building to serve the production version.
+
+To run the [browser checks](e2e/dashboard.spec.ts) after building, use
+
+```sh
+npx playwright install chromium
+npm run test:e2e
+```
+
+Playwright starts a separate production server on port 3128 and checks the investigation flow, browser history, incomplete days, keyboard controls, mobile filtering and retry. To use an existing Chrome installation instead of downloading Chromium, set `PLAYWRIGHT_CHANNEL=chrome` in your environment.
 
 ## Trade-offs and one improvement
 
