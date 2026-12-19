@@ -4,12 +4,14 @@ import {
   Area,
   ResponsiveContainer,
   CartesianGrid,
+  ReferenceLine,
   Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
 import { compact, dateLabel, number, percent, usd } from "@/lib/format";
 import type { Usage } from "@/lib/usage";
+import { Info } from "lucide-react";
 
 const metrics = [
   {
@@ -28,7 +30,7 @@ const metrics = [
     key: "highestP95",
     label: "P95 latency",
     format: (v: number) => number(v) + " ms",
-    tick: (v: number) => compact(v, 1) + " ms",
+    tick: (v: number) => number(v) + " ms",
   },
   {
     key: "cost",
@@ -38,18 +40,32 @@ const metrics = [
   },
 ] as const;
 
+type Metric = (typeof metrics)[number]["key"];
+
+function coverage(day: Usage["daily"][number], metric: Metric) {
+  const notes: string[] = [];
+  if (day.missingServices.length)
+    notes.push(`${day.missingServices.join(", ")} did not report`);
+  if (metric === "cost" && day.missingCosts.length)
+    notes.push(`${day.missingCosts.join(", ")} cost excluded`);
+  if (metric === "highestP95" && day.missingLatency.length)
+    notes.push(`${day.missingLatency.join(", ")} p95 unavailable`);
+  return notes.join(" · ");
+}
+
 export function ServiceChart({
-  data: { daily, breakdown, summary },
+  data: { daily, breakdown, summary, incompleteBaseline },
 }: {
   data: Usage;
 }) {
-  const [active, setActive] = useState(0);
-  const { key, label, format, tick } = metrics[active];
+  const [active, setActive] = useState<Metric>("errorRate");
+  const { key, label, format, tick } = metrics.find((m) => m.key === active)!;
   const multiple = breakdown.length > 1;
   const description =
     key === "highestP95" && multiple ? "Highest daily service p95" : label;
   const hasData = daily.some((row) => row[key] !== null);
   const missing = summary.expected - summary.observations;
+  const partial = daily.filter((day) => coverage(day, key));
   const gaps = daily.filter((row) => row[key] === null).length;
   const intervals = Math.max(1, Math.min(10, daily.length - 1));
   const ticks =
@@ -70,11 +86,11 @@ export function ServiceChart({
           aria-label="Chart metric"
           className="flex max-w-full rounded-[9px] bg-[#f1f3f7] p-1"
         >
-          {metrics.map((m, i) => (
+          {metrics.map((m) => (
             <button
               key={m.key}
-              aria-pressed={i === active}
-              onClick={() => setActive(i)}
+              aria-pressed={m.key === active}
+              onClick={() => setActive(m.key)}
               className="rounded-md border border-transparent px-2 py-1.5 text-xs font-medium whitespace-nowrap text-muted hover:text-brand aria-pressed:border-line aria-pressed:bg-white aria-pressed:text-brand aria-pressed:shadow-xs sm:px-4 sm:text-[13px]"
             >
               {m.label}
@@ -126,11 +142,19 @@ export function ServiceChart({
                 tickLine={false}
                 tickMargin={10}
                 tickCount={5}
-                width={key === "highestP95" ? 68 : 54}
+                width={key === "highestP95" ? 80 : 54}
                 tickFormatter={tick}
                 domain={["auto", "auto"]}
                 allowDecimals={key !== "requests"}
               />
+              {partial.map((day) => (
+                <ReferenceLine
+                  key={day.date}
+                  x={day.date}
+                  stroke="#c47819"
+                  strokeDasharray="4 4"
+                />
+              ))}
               <Tooltip
                 filterNull={false}
                 cursor={{ stroke: "#918aff", strokeDasharray: "4 4" }}
@@ -152,15 +176,12 @@ export function ServiceChart({
                       {key === "errorRate" && row.errors !== null && (
                         <p>{number(row.errors)} errors</p>
                       )}
-                      {row.observations < breakdown.length && (
-                        <p>
-                          {row.observations} of {breakdown.length} services
-                          reported
-                        </p>
+                      {key === "highestP95" && multiple && (
+                        <p>{row.highestP95Services.join(", ")}</p>
                       )}
-                      {key === "cost" && row.excludedCosts > 0 && (
-                        <p>Partial cost data</p>
-                      )}
+                      <p className="max-w-48 text-amber-800">
+                        {coverage(row, key)}
+                      </p>
                     </div>
                   );
                 }}
@@ -183,12 +204,29 @@ export function ServiceChart({
           </ResponsiveContainer>
         )}
       </div>
-      {(missing > 0 || (gaps > 0 && hasData)) && (
-        <p className="mt-2 text-xs text-muted">
-          {missing > 0 &&
-            `Partial coverage · ${summary.observations} of ${summary.expected} service-days reported. `}
+      {(partial.length > 0 ||
+        missing > 0 ||
+        (hasData && gaps > 0) ||
+        incompleteBaseline) && (
+        <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-muted">
+          {partial.map((day) => (
+            <span
+              key={day.date}
+              className="flex items-center gap-1.5 text-amber-800"
+            >
+              <Info size={13} className="shrink-0" />
+              {dateLabel(day.date)} · {coverage(day, key)}
+            </span>
+          ))}
+          {missing > 0 && (
+            <span>
+              {summary.observations} of {summary.expected} service-days reported
+            </span>
+          )}
           {gaps > 0 && hasData && "Gaps indicate unavailable measurements."}
-        </p>
+          {incompleteBaseline &&
+            "Previous period incomplete. KPI changes unavailable."}
+        </div>
       )}
     </section>
   );

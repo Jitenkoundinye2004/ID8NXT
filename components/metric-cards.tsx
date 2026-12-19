@@ -1,6 +1,6 @@
 import { CircleAlert, DollarSign, ArrowLeftRight, Info } from "lucide-react";
 import { Area, AreaChart, ResponsiveContainer } from "recharts";
-import { compact, number, percent, usd } from "@/lib/format";
+import { compact, number, percent, signed, usd } from "@/lib/format";
 import type { Usage } from "@/lib/usage";
 
 const metrics = [
@@ -85,9 +85,7 @@ export function MetricCards({
             {delta != null && (
               <p className="mt-1.5 text-xs text-muted">
                 <span className={"font-medium " + direction}>
-                  {delta > 0 ? "+" : ""}
-                  {delta.toFixed(2)}
-                  {key === "errorRate" ? " pp" : "%"}
+                  {signed(delta, key === "errorRate" ? " pp" : "%")}
                 </span>{" "}
                 vs prior {comparison?.days}{" "}
                 {comparison?.days === 1 ? "day" : "days"}

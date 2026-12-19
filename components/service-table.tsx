@@ -17,7 +17,7 @@ import {
   TrendingUp,
 } from "lucide-react";
 import type { Service } from "@/lib/usage";
-import { number, percent, usd } from "@/lib/format";
+import { number, percent, signed, usd } from "@/lib/format";
 
 const icons: Record<string, typeof Server> = {
   search: Search,
@@ -49,16 +49,23 @@ function Trend({ value }: { value: Service["reliability"] }) {
   } as const;
   const [Icon, style] = status[value.trend];
   return (
-    <span
-      title={`${value.change.toFixed(3)} percentage points`}
-      className={
-        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium " +
-        style
-      }
-    >
-      <Icon size={14} />
-      {value.trend}
-    </span>
+    <div className="flex items-center justify-between gap-3">
+      <span
+        className={
+          "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium " +
+          style
+        }
+      >
+        <Icon size={14} />
+        {value.trend}
+      </span>
+      <span
+        className="text-xs text-muted"
+        title={`${percent(value.previous.errorRate)} → ${percent(value.latest.errorRate)}`}
+      >
+        {signed(value.change, " pp")}
+      </span>
+    </div>
   );
 }
 
@@ -101,10 +108,15 @@ export function ServiceTable({
           </span>
         </h2>
         <span className="text-xs text-muted">
-          Trend compares the last 7 days with the previous 7
+          Weekly error rate change in percentage points (pp)
         </span>
       </div>
-      <div className="overflow-x-auto">
+      <div
+        className="overflow-x-auto"
+        role="region"
+        aria-label="Service metrics"
+        tabIndex={0}
+      >
         <table className="w-full text-right text-[13px] whitespace-nowrap">
           <caption className="sr-only">
             Usage by service. Select a service to filter the dashboard.

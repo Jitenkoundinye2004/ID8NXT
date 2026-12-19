@@ -48,6 +48,21 @@
   :is(td, th):last-child {
     padding-left: 3%;
   }
+  @media (max-width: 1100px) {
+    :is(td, th):first-child {
+      position: sticky;
+      left: 0;
+      background: white;
+      box-shadow: 1px 0 var(--color-line);
+    }
+    th:first-child {
+      background: #f8fafc;
+    }
+    td,
+    th {
+      padding-inline: 12px;
+    }
+  }
 }
 @layer components {
   .shell {

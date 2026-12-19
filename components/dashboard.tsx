@@ -74,6 +74,7 @@ export function Dashboard() {
       else next.delete(field);
     }
     const url = next.size ? "/?" + next : "/";
+    if (url === window.location.pathname + window.location.search) return;
     if (replace) window.history.replaceState(null, "", url);
     else window.history.pushState(null, "", url);
   }
@@ -170,7 +171,9 @@ export function Dashboard() {
               <SearchX size={30} className="text-muted" />
               <h2>No matching observations</h2>
               <p className="text-muted">
-                Try a different service name or date range.
+                {data.summary.expected > 0
+                  ? "No data was reported for this selection. Traffic is unknown."
+                  : "Try a different service name or clear the service filter."}
               </p>
               <button className="control" onClick={reset}>
                 Reset filters
@@ -179,8 +182,12 @@ export function Dashboard() {
           ) : (
             <>
               <MetricCards data={data} />
-              <Insight data={data} investigate={investigate} />
-              <ServiceChart data={data} />
+              <Insight
+                data={data}
+                investigate={investigate}
+                expandRange={(startDate) => update({ startDate })}
+              />
+              <ServiceChart key={data.filters.service} data={data} />
               <ServiceTable rows={data.breakdown} investigate={investigate} />
             </>
           )}

@@ -13,17 +13,31 @@ export function parseFilters(params: URLSearchParams, data: Dataset) {
         .refine((name) => data.services.includes(name), "Unknown service")
         .optional(),
       q: z.string().trim().default(""),
-      startDate: z.iso
-        .date("Expected a valid YYYY-MM-DD date")
-        .default(data.startDate),
-      endDate: z.iso
-        .date("Expected a valid YYYY-MM-DD date")
-        .default(data.endDate),
+      startDate: z.iso.date("Expected a valid YYYY-MM-DD date").optional(),
+      endDate: z.iso.date("Expected a valid YYYY-MM-DD date").optional(),
     })
     .refine(
-      (f) => f.startDate <= f.endDate,
+      (f) => !f.startDate || !f.endDate || f.startDate <= f.endDate,
       "startDate must be on or before endDate",
-    );
+    )
+    .transform(({ startDate, endDate, ...filters }) => ({
+      ...filters,
+      // A single bound outside the snapshot is a valid empty selection.
+      startDate:
+        startDate ??
+        (endDate && endDate < data.startDate ? endDate : data.startDate),
+      endDate:
+        endDate ??
+        (startDate && startDate > data.endDate ? startDate : data.endDate),
+    }));
+  for (const key of ["service", "q", "startDate", "endDate"]) {
+    if (params.getAll(key).length > 1) {
+      return {
+        success: false,
+        error: { issues: [{ path: [key], message: "Supply only one value" }] },
+      } as const;
+    }
+  }
   return range.safeParse(Object.fromEntries(params));
 }
 
@@ -51,20 +65,34 @@ export function usage(data: Dataset, filters: Filters) {
   );
   const daily = !rows.length
     ? []
-    : dates.map((date) => ({
-        date,
-        ...aggregate(rows.filter((row) => row.date === date)),
-      }));
+    : dates.map((date) => {
+        const readings = rows.filter((row) => row.date === date);
+        const totals = aggregate(readings);
+        return {
+          date,
+          ...totals,
+          missingServices: names.filter(
+            (name) => !readings.some((row) => row.service === name),
+          ),
+          missingLatency: readings
+            .filter((row) => row.p95 === null)
+            .map((row) => row.service),
+          missingCosts: readings
+            .filter((row) => row.costCents === null)
+            .map((row) => row.service),
+          highestP95Services: readings
+            .filter((row) => row.p95 !== null && row.p95 === totals.highestP95)
+            .map((row) => row.service),
+        };
+      });
 
   let comparison = null;
-  if (
-    rows.length &&
-    rows.length === expected &&
-    dayCount(data.startDate, startDate) > days
-  ) {
+  let incompleteBaseline = false;
+  if (rows.length && dayCount(data.startDate, startDate) > days) {
     const from = shift(startDate, -days);
     const prior = matching.filter((r) => r.date >= from && r.date < startDate);
-    if (prior.length === expected) {
+    incompleteBaseline = prior.length !== expected;
+    if (!incompleteBaseline && rows.length === expected) {
       comparison = {
         days,
         startDate: from,
@@ -112,6 +140,7 @@ export function usage(data: Dataset, filters: Filters) {
     filters,
     summary: { ...summary, expected },
     comparison,
+    incompleteBaseline,
     daily,
     breakdown,
     insights,
